@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Temporizador de Pantalla Completa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&display=swap');
+        
+        :root {
+            --bg-color: #f8fafc;
+            --text-main: #1e293b;
+            --text-secondary: #475569;
+            --bar-bg: #e2e8f0;
+            --btn-blue: #2563eb;
+            --btn-rose: #e11d48;
+        }
+
+        .dark-mode {
+            --bg-color: #000000;
+            --text-main: #ffffff;
+            --text-secondary: #94a3b8;
+            --bar-bg: #111827;
+            --btn-blue: #3b82f6;
+            --btn-rose: #f43f5e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            transition: background-color 0.3s ease, color 0.3s ease;
+            overflow: hidden;
+            height: 100vh;
+            position: fixed;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: env(safe-area-inset-top) 2vw env(safe-area-inset-bottom) 2vw;
+            touch-action: manipulation;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .timer-display {
+            font-family: 'JetBrains Mono', monospace;
+            line-height: 0.8;
+            letter-spacing: -0.05em;
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            width: 100%;
+            /* El tiempo sigue siendo masivo pero con un tope en pantallas gigantes */
+            font-size: clamp(80px, 28vw, 45vh); 
+            margin-bottom: 2vh;
+            user-select: none;
+        }
+
+        .minutes { font-size: 1em; }
+
+        .seconds { 
+            font-size: 0.65em; 
+            color: var(--text-secondary);
+            margin-left: 0.01em;
+        }
+
+        .progress-container {
+            width: 80%;
+            height: clamp(8px, 1.5vw, 15px);
+            background-color: var(--bar-bg);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        #progressBar {
+            width: 100%;
+            height: 100%;
+            background-color: #2563eb;
+            transition: width 0.3s linear, background-color 0.3s ease;
+        }
+
+        .controls-bottom {
+            width: 90%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5vh;
+            padding-bottom: 4vh;
+        }
+
+        /* Ajuste de botones: encogen con vw pero no crecen más allá de un límite cómodo */
+        .btn-small {
+            padding: 1.5vh 2vw;
+            font-size: clamp(1rem, 3.5vw, 1.5rem); 
+            border-radius: 12px;
+            transition: all 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-control-sm {
+            padding: 1vh 0;
+            font-size: clamp(0.75rem, 2.5vw, 1.1rem);
+            border-radius: 10px;
+            font-weight: 800;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .btn-blue-alt {
+            background-color: rgba(37, 99, 235, 0.15);
+            color: var(--btn-blue);
+            border-color: rgba(37, 99, 235, 0.2);
+        }
+
+        .btn-rose-alt {
+            background-color: rgba(225, 29, 72, 0.15);
+            color: var(--btn-rose);
+            border-color: rgba(225, 29, 72, 0.2);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+
+        .switch input { opacity: 0; width: 0; height: 0; }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #334155;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider { background-color: #3b82f6; }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        @keyframes pulse-red {
+            0%, 100% { color: var(--text-main); }
+            50% { color: #e11d48; }
+        }
+
+        .timer-finished { animation: pulse-red 1s infinite; }
+    </style>
+</head>
+<body>
+
+    <div class="w-full flex justify-end items-center gap-3 px-6 h-[8vh]">
+        <span class="text-[12px] md:text-[14px] font-bold opacity-60 uppercase tracking-wider" id="modeLabel">Modo Oscuro</span>
+        <label class="switch">
+            <input type="checkbox" id="darkModeToggle">
+            <span class="slider"></span>
+        </label>
+    </div>
+
+    <div class="main-container">
+        <div id="display" class="timer-display font-bold tabular-nums">
+            <span class="minutes">00</span><span class="opacity-20 mx-1">:</span><span class="seconds">00</span>
+        </div>
+
+        <div class="progress-container shadow-inner">
+            <div id="progressBar"></div>
+        </div>
+    </div>
+
+    <div class="controls-bottom px-4">
+        <div class="flex gap-3 w-full">
+            <button id="startBtn" class="bg-blue-600 active:bg-blue-800 text-white font-bold btn-small shadow-lg flex-[2]">
+                Iniciar
+            </button>
+            <button id="resetBtn" class="bg-slate-200 dark:bg-slate-800 active:bg-slate-300 dark:active:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold btn-small flex-1">
+                Reiniciar
+            </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 w-full">
+            <button onclick="adjustTime(60)" class="btn-control-sm btn-blue-alt">+1m</button>
+            <button onclick="adjustTime(300)" class="btn-control-sm btn-blue-alt">+5m</button>
+            <button onclick="adjustTime(600)" class="btn-control-sm btn-blue-alt">+10m</button>
+            <button onclick="adjustTime(-60)" class="btn-control-sm btn-rose-alt">-1m</button>
+            <button onclick="adjustTime(-300)" class="btn-control-sm btn-rose-alt">-5m</button>
+            <button onclick="adjustTime(-600)" class="btn-control-sm btn-rose-alt">-10m</button>
+        </div>
+    </div>
+
+    <div id="message-box" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-rose-600 text-white px-8 py-6 rounded-3xl shadow-2xl transition-all opacity-0 pointer-events-none scale-90 font-bold z-50 text-center" style="font-size: clamp(1.5rem, 5vw, 2.5rem);">
+        ¡TIEMPO AGOTADO! 🔔
+    </div>
+
+    <script>
+        let timeLeft = 0;
+        let totalTimeSet = 0;
+        let timerId = null;
+        let isRunning = false;
+
+        const display = document.getElementById('display');
+        const startBtn = document.getElementById('startBtn');
+        const progressBar = document.getElementById('progressBar');
+        const messageBox = document.getElementById('message-box');
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        const modeLabel = document.getElementById('modeLabel');
+
+        darkModeToggle.addEventListener('change', () => {
+            const isDark = document.body.classList.toggle('dark-mode');
+            modeLabel.textContent = isDark ? "Modo Claro" : "Modo Oscuro";
+        });
+
+        function playAlarmSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); 
+                gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.1);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 2);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 2);
+            } catch (e) { console.error(e); }
+        }
+
+        function updateDisplay() {
+            const minVal = Math.floor(timeLeft / 60);
+            const secVal = timeLeft % 60;
+            display.innerHTML = `<span class="minutes">${minVal.toString().padStart(2, '0')}</span><span class="opacity-20 mx-1">:</span><span class="seconds">${secVal.toString().padStart(2, '0')}</span>`;
+            if (totalTimeSet > 0) {
+                const percentage = (timeLeft / totalTimeSet) * 100;
+                progressBar.style.width = `${percentage}%`;
+                progressBar.style.backgroundColor = percentage < 20 ? '#e11d48' : (percentage < 50 ? '#f59e0b' : '#2563eb');
+            } else {
+                progressBar.style.width = '0%';
+            }
+        }
+
+        function adjustTime(seconds) {
+            if (isRunning) return;
+            timeLeft = Math.max(0, timeLeft + seconds);
+            totalTimeSet = timeLeft;
+            display.classList.remove('timer-finished');
+            updateDisplay();
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                clearInterval(timerId);
+                isRunning = false;
+                startBtn.textContent = 'Continuar';
+                startBtn.classList.replace('bg-amber-500', 'bg-blue-600');
+            } else {
+                if (timeLeft <= 0) return;
+                isRunning = true;
+                startBtn.textContent = 'Pausar';
+                startBtn.classList.replace('bg-blue-600', 'bg-amber-500');
+                timerId = setInterval(() => {
+                    timeLeft--;
+                    updateDisplay();
+                    if (timeLeft <= 0) {
+                        clearInterval(timerId);
+                        finishTimer();
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerId);
+            isRunning = false;
+            timeLeft = 0;
+            totalTimeSet = 0;
+            startBtn.textContent = 'Iniciar';
+            startBtn.className = "bg-blue-600 active:bg-blue-800 text-white font-bold btn-small shadow-lg flex-[2]";
+            display.classList.remove('timer-finished');
+            updateDisplay();
+        }
+
+        function finishTimer() {
+            isRunning = false;
+            startBtn.textContent = 'Iniciar';
+            startBtn.className = "bg-blue-600 active:bg-blue-800 text-white font-bold btn-small shadow-lg flex-[2]";
+            playAlarmSound();
+            messageBox.style.opacity = "1";
+            messageBox.style.transform = "translate(-50%, -50%) scale(1)";
+            display.classList.add('timer-finished');
+            setTimeout(() => {
+                messageBox.style.opacity = "0";
+                messageBox.style.transform = "translate(-50%, -50%) scale(0.9)";
+            }, 5000);
+        }
+
+        startBtn.addEventListener('click', toggleTimer);
+        document.getElementById('resetBtn').addEventListener('click', resetTimer);
+        document.addEventListener('touchmove', (e) => { if (e.scale !== 1) e.preventDefault(); }, { passive: false });
+
+        updateDisplay();
+    </script>
+</body>
+</html>
